@@ -8523,6 +8523,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1276461894}
     m_Modifications:
+    - target: {fileID: 379627096143212570, guid: 21a1d8ff22c8498438bf5c6b26e8a931, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: e73a58f6e2794ae7b1b7e50b7fb811b0, type: 2}
     - target: {fileID: 2356196309727500267, guid: 21a1d8ff22c8498438bf5c6b26e8a931, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
@@ -8535,6 +8539,10 @@ PrefabInstance:
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
       value: UIManager, ManagerScripts
       objectReference: {fileID: 0}
+    - target: {fileID: 3153374466286515716, guid: 21a1d8ff22c8498438bf5c6b26e8a931, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: e73a58f6e2794ae7b1b7e50b7fb811b0, type: 2}
     - target: {fileID: 3786355234182275366, guid: 21a1d8ff22c8498438bf5c6b26e8a931, type: 3}
       propertyPath: m_Name
       value: PauseMenu
@@ -8555,6 +8563,10 @@ PrefabInstance:
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
       value: UIManager, ManagerScripts
       objectReference: {fileID: 0}
+    - target: {fileID: 7826027823776937457, guid: 21a1d8ff22c8498438bf5c6b26e8a931, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: e73a58f6e2794ae7b1b7e50b7fb811b0, type: 2}
     - target: {fileID: 9073292649898904208, guid: 21a1d8ff22c8498438bf5c6b26e8a931, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
