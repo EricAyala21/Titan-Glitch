@@ -49,6 +49,7 @@ public class UIManager : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             TogglePause();
+            settingsMenu.SetActive(false);
         }
     }
 
@@ -159,6 +160,21 @@ public class UIManager : MonoBehaviour
     {
         if (gameManager != null)
             gameManager.RetryLevel();
+    }
+
+    public void settingsToggle()
+    {
+        pauseMenu.SetActive(false);
+
+        settingsMenu.SetActive(true);
+
+
+    }
+    
+    public void backButton()
+    {
+        settingsMenu.SetActive(false);
+        pauseMenu.SetActive(true);
     }
 
     public void PlayAgainButton()
