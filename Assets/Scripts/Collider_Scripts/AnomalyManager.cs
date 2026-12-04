@@ -3,151 +3,147 @@ using UnityEngine;
 
 public class AnomalyManager : MonoBehaviour
 {
+    // These correspond to the buttons displayed by UIManager.anomalyMenu.
+    public enum AnomalyCategory
+    {
+        WrongFloorNumber,
+        WrongObjectOrder,
+        WrongSizeOrShape,
+        SpookyElements,
+        Chase,
+        None
+    }
+
+    [Header("Anomaly Spawning")]
     public Transform[] spawnPoints;
     public GameObject[] anomalies;
 
-    // Completed anomalies persist across scene reloads.
-    private static HashSet<int> completedAnomalies =
-        new HashSet<int>();
+    [Header("Answer for Each Anomaly Prefab")]
+    [Tooltip("Assign one category for each prefab in anomalies, using the same array index.")]
+    [SerializeField] private AnomalyCategory[] anomalyCategories;
 
-    // Current anomaly and spawn location persist on failure.
+    // Persist across scene reloads, but not between separate play sessions.
+    private static readonly HashSet<int> completedAnomalies = new HashSet<int>();
     private static int activeAnomalyIndex = -1;
     private static int activeSpawnIndex = -1;
 
     public int CurrentAnomalyIndex { get; private set; } = -1;
 
-    // Reset static data at the beginning of a new Play session.
-    [RuntimeInitializeOnLoadMethod(
-        RuntimeInitializeLoadType.SubsystemRegistration)]
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void InitializeRun()
     {
         ResetRun();
     }
 
-    void Start()
+    private void Start()
     {
+        if (anomalies == null || anomalies.Length == 0 ||
+            anomalyCategories == null || anomalyCategories.Length != anomalies.Length)
+        {
+            Debug.LogError("AnomalyManager: The Anomalies and Anomaly Categories arrays " +
+                           "must be non-empty and have the same number of elements.");
+            return;
+        }
+
         SpawnAnomaly();
     }
 
     private void SpawnAnomaly()
     {
-        if (anomalies == null || anomalies.Length == 0 ||
-            spawnPoints == null || spawnPoints.Length == 0)
+        if (spawnPoints == null || spawnPoints.Length == 0)
         {
-            Debug.LogError("Anomalies or spawn points are missing.");
+            Debug.LogError("AnomalyManager: No spawn points are assigned.");
             return;
         }
 
-        // Check if the previous anomaly is valid for a retry.
-        // Is there a previous anomaly that exists, is still valid, and has not already been completed?
         bool retryPrevious =
             activeAnomalyIndex >= 0 &&
             activeAnomalyIndex < anomalies.Length &&
             anomalies[activeAnomalyIndex] != null &&
             !completedAnomalies.Contains(activeAnomalyIndex);
 
-        // find a new anomaly to use.
         if (!retryPrevious)
         {
-            List<int> availableAnomalies = new List<int>();
-
+            List<int> available = new List<int>();
             for (int i = 0; i < anomalies.Length; i++)
             {
-                if (anomalies[i] != null &&
-                    !completedAnomalies.Contains(i))
-                {
-                    availableAnomalies.Add(i);
-                }
+                if (anomalies[i] != null && !completedAnomalies.Contains(i))
+                    available.Add(i);
             }
 
-            if (availableAnomalies.Count == 0)
+            if (available.Count == 0)
             {
-                Debug.Log("All anomalies completed.");
+                Debug.Log("AnomalyManager: All anomalies completed.");
                 return;
             }
 
-            // Select a new anomaly that hasn't been completed.
-            int randomIndex =
-                Random.Range(0, availableAnomalies.Count);
-
-            activeAnomalyIndex = availableAnomalies[randomIndex];
+            activeAnomalyIndex = available[Random.Range(0, available.Count)];
             activeSpawnIndex = -1;
         }
 
-        // Reuse the previous spawn location when possible.
-        bool validPreviousSpawn =
-            activeSpawnIndex >= 0 &&
-            activeSpawnIndex < spawnPoints.Length &&
-            spawnPoints[activeSpawnIndex] != null;
+        bool reuseSpawn = activeSpawnIndex >= 0 &&
+                          activeSpawnIndex < spawnPoints.Length &&
+                          spawnPoints[activeSpawnIndex] != null;
 
-        if (!validPreviousSpawn)
+        if (!reuseSpawn)
         {
             List<int> validSpawnIndices = new List<int>();
-
             for (int i = 0; i < spawnPoints.Length; i++)
             {
                 if (spawnPoints[i] != null)
-                {
                     validSpawnIndices.Add(i);
-                }
             }
 
             if (validSpawnIndices.Count == 0)
             {
-                Debug.LogError("No valid spawn points found.");
+                Debug.LogError("AnomalyManager: No valid spawn points found.");
                 return;
             }
 
-            activeSpawnIndex = validSpawnIndices[
-                Random.Range(0, validSpawnIndices.Count)
-            ];
+            activeSpawnIndex = validSpawnIndices[Random.Range(0, validSpawnIndices.Count)];
         }
 
         CurrentAnomalyIndex = activeAnomalyIndex;
 
-        GameObject spawnedAnomaly = Instantiate(
-    anomalies[activeAnomalyIndex],
-    spawnPoints[activeSpawnIndex].position,
-    Quaternion.identity
-);
+        Instantiate(
+            anomalies[activeAnomalyIndex],
+            spawnPoints[activeSpawnIndex].position,
+            Quaternion.identity);
 
-AnomalyBase anomalyComponent =
-    spawnedAnomaly.GetComponentInChildren<AnomalyBase>();
-
-if (anomalyComponent != null)
-{
-    anomalyComponent.ActivateAnomaly();
-
-    Debug.Log("Activated anomaly: " + spawnedAnomaly.name);
-}
-else
-{
-    Debug.Log("Spawned standalone anomaly: " + spawnedAnomaly.name);
-}
-
-Debug.Log(
-    (retryPrevious ? "Retrying anomaly: " : "New anomaly: ") +
-    anomalies[activeAnomalyIndex].name
-);
-
+        Debug.Log((retryPrevious ? "Retrying anomaly: " : "New anomaly: ") +
+                  anomalies[activeAnomalyIndex].name);
     }
 
-    // Called when the player successfully completes the level.
-    // Returns true when all valid anomalies are completed.
+    public bool TryGetCurrentAnomalyCategory(out AnomalyCategory category)
+    {
+        category = default(AnomalyCategory);
+
+        if (CurrentAnomalyIndex < 0 ||
+            anomalies == null ||
+            anomalyCategories == null ||
+            anomalyCategories.Length != anomalies.Length ||
+            CurrentAnomalyIndex >= anomalies.Length)
+        {
+            return false;
+        }
+
+        category = anomalyCategories[CurrentAnomalyIndex];
+        return true;
+    }
+
+    // Called only after the player selects the correct category.
+    // Returns true if no unused anomaly prefabs remain.
     public bool CompleteCurrentAnomaly()
     {
         if (CurrentAnomalyIndex < 0)
         {
-            Debug.LogError("No active anomaly to complete.");
+            Debug.LogError("AnomalyManager: No active anomaly to complete.");
             return false;
         }
 
         completedAnomalies.Add(CurrentAnomalyIndex);
+        Debug.Log("Completed anomaly index: " + CurrentAnomalyIndex);
 
-        Debug.Log("Completed anomaly index: " +
-                  CurrentAnomalyIndex);
-
-        // Clear current selection so the next level gets a new one.
         activeAnomalyIndex = -1;
         activeSpawnIndex = -1;
         CurrentAnomalyIndex = -1;
@@ -162,11 +158,8 @@ Debug.Log(
 
         for (int i = 0; i < anomalies.Length; i++)
         {
-            if (anomalies[i] != null &&
-                !completedAnomalies.Contains(i))
-            {
+            if (anomalies[i] != null && !completedAnomalies.Contains(i))
                 return true;
-            }
         }
 
         return false;
@@ -177,7 +170,6 @@ Debug.Log(
         return completedAnomalies.Count;
     }
 
-    // Start a completely new playthrough.
     public static void ResetRun()
     {
         completedAnomalies.Clear();
@@ -185,3 +177,5 @@ Debug.Log(
         activeSpawnIndex = -1;
     }
 }
+
+

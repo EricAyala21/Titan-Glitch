@@ -15,6 +15,7 @@ public class Door_win_loss : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             gameManager.DoorSelected(doorType);
+            Debug.Log("Win/Lose Collision");
         }
         else
         {
