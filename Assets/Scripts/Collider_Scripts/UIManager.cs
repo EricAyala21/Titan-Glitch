@@ -10,6 +10,13 @@ public class UIManager : MonoBehaviour
     public GameObject loseMenu;
     public GameObject settingsMenu;
     public GameManager gameManager;
+    [SerializeField] private GameObject anomalyMenu;
+
+    public bool IsAnomalyMenuOpen => anomalyMenu.activeInHierarchy;
+
+    public bool IsPauseMenuOpen => pauseMenu.activeInHierarchy;
+
+    public bool IsMenuOpen => IsAnomalyMenuOpen || IsPauseMenuOpen;
 
     private void OnEnable()
     {
@@ -54,6 +61,43 @@ public class UIManager : MonoBehaviour
             TogglePause();
             settingsMenu.SetActive(false);
         }
+    }
+
+    public void OpenAnomalyMenu()
+    {
+        if (IsMenuOpen)
+            return;
+
+        anomalyMenu.SetActive(true);
+
+        UpdateCursorState();
+    }
+    public void CloseAnomalyMenu()
+    {
+        anomalyMenu.SetActive(false);
+
+        UpdateCursorState();
+    }
+
+    public void ToggleAnomalyMenu()
+    {
+        if (IsAnomalyMenuOpen)
+        {
+            CloseAnomalyMenu();
+        }
+        else
+        {
+            OpenAnomalyMenu();
+        }
+    }
+
+    private void UpdateCursorState()
+    {
+        Cursor.lockState = IsMenuOpen
+            ? CursorLockMode.None
+            : CursorLockMode.Locked;
+
+        Cursor.visible = IsMenuOpen;
     }
 
     private void HandleStateChanged(
@@ -158,5 +202,42 @@ public class UIManager : MonoBehaviour
         Time.timeScale = 1f;
         Debug.Log("Quit!");
         Application.Quit();
+    }
+
+    private void SubmitAnswer(AnomalyManager.AnomalyCategory selectedCategory)
+    {
+        if (gameManager != null)
+            gameManager.SubmitAnomalyAnswer(selectedCategory);
+    }
+
+    // Assign these no-argument methods to each Button's On Click() event.
+    public void SelectWrongFloorNumber()
+    {
+        SubmitAnswer(AnomalyManager.AnomalyCategory.WrongFloorNumber);
+    }
+
+    public void SelectWrongObjectOrder()
+    {
+        SubmitAnswer(AnomalyManager.AnomalyCategory.WrongObjectOrder);
+    }
+
+    public void SelectWrongSizeOrShape()
+    {
+        SubmitAnswer(AnomalyManager.AnomalyCategory.WrongSizeOrShape);
+    }
+
+    public void SelectSpookyElements()
+    {
+        SubmitAnswer(AnomalyManager.AnomalyCategory.SpookyElements);
+    }
+
+    public void SelectChase()
+    {
+        SubmitAnswer(AnomalyManager.AnomalyCategory.Chase);
+    }
+
+    public void SelectNone()
+    {
+        SubmitAnswer(AnomalyManager.AnomalyCategory.None);
     }
 }

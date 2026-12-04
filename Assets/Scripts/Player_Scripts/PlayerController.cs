@@ -19,9 +19,14 @@ public class PlayerController : MonoBehaviour
     //Creating play gravity which pulls the character down
     public float gravity = -9.81f;
 
-        /* ===============
-           Camera Variables
-           =============== */
+    /* ===============
+       Camera Variables
+       =============== */
+    [SerializeField] private GameObject anomalyInteractionPrompt;
+    
+    [SerializeField] private UIManager uiManager;
+    [SerializeField] private float interactionRange = 3f;
+    [SerializeField] private float rayVerticalOffset = -0.3f;
 
     public Camera camera;
     public float mouseSensitivity = 0.1f;
@@ -72,7 +77,7 @@ public class PlayerController : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.Locked;
 
-
+        anomalyInteractionPrompt.SetActive(false);
         //Toggling of Cursor visibility
         Cursor.visible = false;
 
@@ -128,10 +133,17 @@ public class PlayerController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        if (uiManager.IsMenuOpen)
+        {
+            anomalyInteractionPrompt.SetActive(false);
+            return;
+        }
+
         HandleMovement();
         HandleCamera();
         HandleZoom();
         HandleFootsteps();
+        CheckControlPad();
     }
 
 
@@ -227,6 +239,54 @@ public class PlayerController : MonoBehaviour
             camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, defaultFOV, Time.deltaTime * zoomSpeed);
         }
     }
+
+    private void CheckControlPad()
+    {
+        if (uiManager.IsMenuOpen)
+        {
+            anomalyInteractionPrompt.SetActive(false);
+            return;
+        }
+
+        Ray ray = new Ray(
+            flashlight.transform.position,
+            flashlight.transform.forward
+        );
+
+        bool lookingAtControlPad = false;
+
+        if (Physics.Raycast(ray, out RaycastHit hit, interactionRange))
+        {
+            lookingAtControlPad = hit.collider.CompareTag("ControlPad");
+
+            Debug.DrawRay(
+                ray.origin,
+                ray.direction * hit.distance,
+                lookingAtControlPad ? Color.green : Color.yellow
+            );
+        }
+        else
+        {
+            Debug.DrawRay(
+                ray.origin,
+                ray.direction * interactionRange,
+                Color.red
+            );
+        }
+
+        anomalyInteractionPrompt.SetActive(lookingAtControlPad);
+
+        // Open the anomaly menu through UIManager.
+        if (lookingAtControlPad &&
+            Mouse.current != null &&
+            Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            anomalyInteractionPrompt.SetActive(false);
+            uiManager.OpenAnomalyMenu();
+        }
+    }
+
+   
 }
 
 
