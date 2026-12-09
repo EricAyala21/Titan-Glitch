@@ -100,22 +100,16 @@ public class DoorWinLossTests
     }
 
     [UnityTest]
-    public IEnumerator LeftDoor_TriggersProgression()
+    public IEnumerator LeftDoor_OpensAnomalyChoice()
     {
         // Expect logs from the real GameManager.
-        LogAssert.Expect(LogType.Log, "Anomaly Door Selected");
-
-        // No AnomalyManager is assigned in this test.
-        LogAssert.Expect(
-            LogType.Error,
-            "AnomalyManager reference is missing!"
-        );
+        LogAssert.Expect(LogType.Log, "Anomaly door selected - opening anomaly menu.");
 
         // Simulate player entering doorway.
         yield return EnterDoorway();
 
-        // Verify GameManager entered Progression.
-        Assert.AreEqual("Progression", GetGameState());
+        // Verify GameManager is waiting for the player's report.
+        Assert.AreEqual("ChoosingAnomaly", GetGameState());
     }
 
     [UnityTest]
@@ -128,7 +122,7 @@ public class DoorWinLossTests
         yield return EnterDoorway();
 
         // GameManager should stay in initial state.
-        Assert.AreEqual("MainMenu", GetGameState());
+        Assert.AreEqual("Exploring", GetGameState());
     }
 
     [UnityTearDown]
@@ -141,3 +135,4 @@ public class DoorWinLossTests
         yield return null;
     }
 }
+
