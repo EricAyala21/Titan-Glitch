@@ -5,7 +5,8 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "ManagerScripts",
-        "AnomalyScripts"
+        "AnomalyScripts",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"
