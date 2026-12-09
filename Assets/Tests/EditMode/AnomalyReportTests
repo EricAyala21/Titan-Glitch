@@ -1,0 +1,100 @@
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// UC-03: Identify and Report Anomaly.
+public class AnomalyReportTests
+{
+    private GameObject managerObject;
+    private AnomalyManager anomalyManager;
+    private GameManager gameManager;
+    private GameObject prefab;
+
+    [SetUp]
+    public void SetUp()
+    {
+        AnomalyManager.ResetRun();
+        managerObject = new GameObject("ReportTest_Managers");
+        prefab = new GameObject("ReportTest_Prefab");
+        anomalyManager = managerObject.AddComponent<AnomalyManager>();
+        gameManager = managerObject.AddComponent<GameManager>();
+
+        // Two anomalies so a correct report does not immediately end the run.
+        anomalyManager.anomalies = new[] { prefab, prefab };
+        SetField(anomalyManager, "anomalyCategories", new[]
+        {
+            AnomalyManager.AnomalyCategory.SpookyElements,
+            AnomalyManager.AnomalyCategory.Chase
+        });
+        SetField(gameManager, "anomalyManager", anomalyManager);
+        typeof(AnomalyManager).GetProperty("CurrentAnomalyIndex")
+            .GetSetMethod(true).Invoke(anomalyManager, new object[] { 0 });
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Object.DestroyImmediate(managerObject);
+        Object.DestroyImmediate(prefab);
+        AnomalyManager.ResetRun();
+    }
+
+    [Test]
+    public void WrongCategory_FailsWithoutCompletingAnomaly()
+    {
+        gameManager.DoorSelected(DoorType.Anomaly);
+        gameManager.SubmitAnomalyAnswer(AnomalyManager.AnomalyCategory.Chase);
+
+        Assert.AreEqual(GameManager.GameState.Failure, gameManager.CurrentState);
+        Assert.AreEqual(0, anomalyManager.GetCompletedAnomalyCount());
+    }
+
+    [Test]
+    public void AnswerBeforeOpeningReport_IsIgnored()
+    {
+        gameManager.SubmitAnomalyAnswer(AnomalyManager.AnomalyCategory.SpookyElements);
+
+        Assert.AreEqual(GameManager.GameState.Exploring, gameManager.CurrentState);
+        Assert.AreEqual(0, anomalyManager.GetCompletedAnomalyCount());
+    }
+
+    // Guards the scene wiring that the live demonstration depends on.
+    [Test]
+    public void MainLevel_IsWiredForReporting()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MainLevel.unity");
+
+        var manager = Object.FindFirstObjectByType<AnomalyManager>(FindObjectsInactive.Include);
+        var ui = Object.FindFirstObjectByType<UIManager>(FindObjectsInactive.Include);
+        Assert.IsNotNull(manager);
+        Assert.IsNotNull(ui);
+
+        var categories = new SerializedObject(manager).FindProperty("anomalyCategories");
+        Assert.AreEqual(manager.anomalies.Length, categories.arraySize);
+
+        var menu = (GameObject)new SerializedObject(ui)
+            .FindProperty("anomalyMenu").objectReferenceValue;
+        Assert.IsNotNull(menu);
+        Assert.AreEqual("AnomalyMenu", menu.name);
+
+        var methods = menu.GetComponentsInChildren<UnityEngine.UI.Button>(true)
+            .SelectMany(b => Enumerable.Range(0, b.onClick.GetPersistentEventCount())
+                .Select(i => b.onClick.GetPersistentMethodName(i)))
+            .ToList();
+        CollectionAssert.Contains(methods, "SelectSpookyElements");
+        CollectionAssert.Contains(methods, "SelectChase");
+
+        Assert.IsTrue(GameObject.FindGameObjectsWithTag("ControlPad").Length > 0);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+    }
+
+    private static void SetField(object target, string name, object value)
+    {
+        target.GetType()
+            .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)
+            .SetValue(target, value);
+    }
+}
