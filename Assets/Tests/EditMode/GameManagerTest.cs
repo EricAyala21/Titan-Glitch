@@ -33,15 +33,26 @@ public class GameManagerTests
         Assert.AreEqual(GameManager.GameState.Exploring, gameManager.CurrentState);
     }
 
-    [TestCase(GameManager.GameState.Exploring)]
-    [TestCase(GameManager.GameState.Paused)]
-    public void SafeStateChange_UpdatesStateAndNotifiesSubscriber(GameManager.GameState desired)
+    
+
+[TestCase(GameManager.GameState.Exploring)]
+[TestCase(GameManager.GameState.Paused)]
+public void SafeStateChange_UpdatesStateAndNotifiesSubscriber(GameManager.GameState desired)
+{
+    if (desired == GameManager.GameState.Exploring)
     {
-        List<GameManager.GameState> notifications = Listen();
-        gameManager.ChangeState(desired);
-        Assert.AreEqual(desired, gameManager.CurrentState);
-        CollectionAssert.AreEqual(new[] { desired }, notifications);
+        gameManager.ChangeState(GameManager.GameState.Paused);
     }
+
+    List<GameManager.GameState> notifications = Listen();
+
+    gameManager.ChangeState(desired);
+
+    Assert.AreEqual(desired, gameManager.CurrentState);
+    CollectionAssert.AreEqual(new[] { desired }, notifications);
+}
+
+
 
     [Test]
     public void MultipleStateChanges_NotifySubscribersInOrder()
