@@ -14,6 +14,8 @@ public class UIManagerFunctionalTests
     private GameObject pauseMenu;
     private GameObject winMenu;
     private GameObject loseMenu;
+    private GameObject settingsMenu;
+    private GameObject anomalyMenu;
     private GameManager gameManager;
     private UIManager uiManager;
 
@@ -36,6 +38,8 @@ public class UIManagerFunctionalTests
         pauseMenu = new GameObject("TGCoverage_PauseMenu");
         winMenu = new GameObject("TGCoverage_WinMenu");
         loseMenu = new GameObject("TGCoverage_LoseMenu");
+        settingsMenu = new GameObject("TGCoverage_SettingsMenu");
+        anomalyMenu = new GameObject("TGCoverage_AnomalyMenu");
         // Verify Start actually initializes the menus, even if active in the scene.
         pauseMenu.SetActive(true);
         winMenu.SetActive(true);
@@ -49,6 +53,10 @@ public class UIManagerFunctionalTests
         uiManager.pauseMenu = pauseMenu;
         uiManager.winMenu = winMenu;
         uiManager.loseMenu = loseMenu;
+        uiManager.settingsMenu = settingsMenu;
+        typeof(UIManager).GetField("anomalyMenu",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(uiManager, anomalyMenu);
         uiManagerObject.SetActive(true);
         yield return null; // Allow UIManager.Start() to execute.
     }
@@ -63,6 +71,8 @@ public class UIManagerFunctionalTests
         if (pauseMenu != null) Object.Destroy(pauseMenu);
         if (winMenu != null) Object.Destroy(winMenu);
         if (loseMenu != null) Object.Destroy(loseMenu);
+        if (settingsMenu != null) Object.Destroy(settingsMenu);
+        if (anomalyMenu != null) Object.Destroy(anomalyMenu);
         yield return null;
 
         Time.timeScale = originalTimeScale;
@@ -77,6 +87,18 @@ public class UIManagerFunctionalTests
         Assert.IsFalse(pauseMenu.activeSelf);
         Assert.IsFalse(winMenu.activeSelf);
         Assert.IsFalse(loseMenu.activeSelf);
+        Assert.AreEqual(GameManager.GameState.Exploring, gameManager.CurrentState);
+    }
+
+    [Test]
+    public void OpenAndCloseAnomalyMenu_TracksReportingState()
+    {
+        uiManager.OpenAnomalyMenu();
+        Assert.IsTrue(anomalyMenu.activeSelf);
+        Assert.AreEqual(GameManager.GameState.ChoosingAnomaly, gameManager.CurrentState);
+
+        uiManager.CloseAnomalyMenu();
+        Assert.IsFalse(anomalyMenu.activeSelf);
         Assert.AreEqual(GameManager.GameState.Exploring, gameManager.CurrentState);
     }
 
@@ -126,7 +148,7 @@ public class UIManagerFunctionalTests
     [Test]
     public void GameManagerFailureEvent_OpensOnlyLoseMenuAndFreezesTime()
     {
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.ChangeState(GameManager.GameState.Failure);
         Assert.IsTrue(loseMenu.activeSelf);
         Assert.IsFalse(winMenu.activeSelf);
@@ -150,7 +172,7 @@ public class UIManagerFunctionalTests
     public void PausedThenFailure_HidesPauseAndShowsLose()
     {
         uiManager.TogglePause();
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.ChangeState(GameManager.GameState.Failure);
         Assert.IsFalse(pauseMenu.activeSelf);
         Assert.IsTrue(loseMenu.activeSelf);
@@ -162,7 +184,7 @@ public class UIManagerFunctionalTests
     public void ChangingFromVictoryToFailure_SwapsVisibleEndMenu()
     {
         LogAssert.Expect(LogType.Log, "You Win!");
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.ChangeState(GameManager.GameState.Victory);
         gameManager.ChangeState(GameManager.GameState.Failure);
         Assert.IsFalse(winMenu.activeSelf);
@@ -176,7 +198,7 @@ public class UIManagerFunctionalTests
         if (endState == GameManager.GameState.Victory)
             LogAssert.Expect(LogType.Log, "You Win!");
         else
-            LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+            LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
 
         gameManager.ChangeState(endState);
         uiManager.TogglePause();
@@ -202,7 +224,7 @@ public class UIManagerFunctionalTests
     {
         uiManagerObject.SetActive(false);
         uiManagerObject.SetActive(true);
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.ChangeState(GameManager.GameState.Failure);
         Assert.IsTrue(loseMenu.activeSelf);
         Assert.AreEqual(0f, Time.timeScale);
@@ -248,3 +270,4 @@ public class UIManagerFunctionalTests
         Assert.AreEqual(1f, Time.timeScale);
     }
 }
+

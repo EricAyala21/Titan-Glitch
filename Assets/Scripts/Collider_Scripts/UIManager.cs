@@ -58,6 +58,13 @@ public class UIManager : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            // Escape backs out of the anomaly menu before it can pause.
+            if (IsAnomalyMenuOpen)
+            {
+                CloseAnomalyMenu();
+                return;
+            }
+
             TogglePause();
             settingsMenu.SetActive(false);
         }
@@ -68,6 +75,15 @@ public class UIManager : MonoBehaviour
         if (IsMenuOpen)
             return;
 
+        if (gameManager != null)
+        {
+            if (gameManager.CurrentState != GameManager.GameState.Exploring)
+                return;
+
+            // SubmitAnomalyAnswer only accepts answers in this state.
+            gameManager.ChangeState(GameManager.GameState.ChoosingAnomaly);
+        }
+
         anomalyMenu.SetActive(true);
 
         UpdateCursorState();
@@ -75,6 +91,12 @@ public class UIManager : MonoBehaviour
     public void CloseAnomalyMenu()
     {
         anomalyMenu.SetActive(false);
+
+        if (gameManager != null &&
+            gameManager.CurrentState == GameManager.GameState.ChoosingAnomaly)
+        {
+            gameManager.ChangeState(GameManager.GameState.Exploring);
+        }
 
         UpdateCursorState();
     }
@@ -103,6 +125,20 @@ public class UIManager : MonoBehaviour
     private void HandleStateChanged(
         GameManager.GameState newState)
     {
+        // Show the report menu for both the Anomaly door and the control pad.
+        if (anomalyMenu != null)
+        {
+            anomalyMenu.SetActive(
+                newState == GameManager.GameState.ChoosingAnomaly
+            );
+
+            if (newState == GameManager.GameState.ChoosingAnomaly)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+
         // Activate the appropriate end-game menu.
         winMenu.SetActive(
             newState == GameManager.GameState.Victory

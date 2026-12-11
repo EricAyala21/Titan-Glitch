@@ -33,15 +33,47 @@ public class GameManagerTests
         Assert.AreEqual(GameManager.GameState.Exploring, gameManager.CurrentState);
     }
 
+    
+
     [TestCase(GameManager.GameState.Exploring)]
     [TestCase(GameManager.GameState.Paused)]
     public void SafeStateChange_UpdatesStateAndNotifiesSubscriber(GameManager.GameState desired)
     {
+        if (desired == GameManager.GameState.Exploring)
+        {
+            gameManager.ChangeState(GameManager.GameState.Paused);
+        }
+
         List<GameManager.GameState> notifications = Listen();
+
         gameManager.ChangeState(desired);
+
         Assert.AreEqual(desired, gameManager.CurrentState);
         CollectionAssert.AreEqual(new[] { desired }, notifications);
     }
+
+    [Test]
+    public void DuplicateStateChanges_DoNotGenerateNotifications()
+    {
+        List<GameManager.GameState> notifications = Listen();
+
+        gameManager.ChangeState(GameManager.GameState.Exploring);
+
+        Assert.IsEmpty(notifications);
+
+        gameManager.ChangeState(GameManager.GameState.Paused);
+        gameManager.ChangeState(GameManager.GameState.Paused);
+
+        Assert.AreEqual(
+            GameManager.GameState.Paused,
+            gameManager.CurrentState);
+
+        CollectionAssert.AreEqual(
+            new[] { GameManager.GameState.Paused },
+            notifications);
+    }
+
+
 
     [Test]
     public void MultipleStateChanges_NotifySubscribersInOrder()
@@ -81,7 +113,7 @@ public class GameManagerTests
     public void FailureState_NotifiesAndDoesNotImmediatelyReload()
     {
         List<GameManager.GameState> notifications = Listen();
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.ChangeState(GameManager.GameState.Failure);
         Assert.AreEqual(GameManager.GameState.Failure, gameManager.CurrentState);
         CollectionAssert.AreEqual(new[] { GameManager.GameState.Failure }, notifications);
@@ -91,8 +123,8 @@ public class GameManagerTests
     public void DoorSelected_IncorrectDoor_EntersFailure()
     {
         List<GameManager.GameState> notifications = Listen();
-        LogAssert.Expect(LogType.Log, "No Anomaly Door Selected");
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "No-anomaly door selected - incorrect choice.");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.DoorSelected(DoorType.NoAnomaly);
         Assert.AreEqual(GameManager.GameState.Failure, gameManager.CurrentState);
         CollectionAssert.AreEqual(new[] { GameManager.GameState.Failure }, notifications);
@@ -106,8 +138,8 @@ public class GameManagerTests
         SetCurrentAnomalyIndex(anomalyManager, 0);
         InjectAnomalyManager(anomalyManager);
 
-        LogAssert.Expect(LogType.Log, "No Anomaly Door Selected");
-        LogAssert.Expect(LogType.Log, "Level Failed - Retrying Same Anomaly");
+        LogAssert.Expect(LogType.Log, "No-anomaly door selected - incorrect choice.");
+        LogAssert.Expect(LogType.Log, "Level failed - retrying same anomaly after Retry.");
         gameManager.DoorSelected(DoorType.NoAnomaly);
 
         Assert.AreEqual(GameManager.GameState.Failure, gameManager.CurrentState);
@@ -129,7 +161,7 @@ public class GameManagerTests
     public void Progression_MissingAnomalyManager_ReportsErrorButDoesNotAwardProgress()
     {
         List<GameManager.GameState> notifications = Listen();
-        LogAssert.Expect(LogType.Error, "AnomalyManager reference is missing!");
+        LogAssert.Expect(LogType.Error, "GameManager: No active anomaly to complete.");
         gameManager.ChangeState(GameManager.GameState.Progression);
         Assert.AreEqual(GameManager.GameState.Progression, gameManager.CurrentState);
         CollectionAssert.AreEqual(new[] { GameManager.GameState.Progression }, notifications);
@@ -141,7 +173,7 @@ public class GameManagerTests
         AnomalyManager anomalyManager = MakeAnomalyManager();
         InjectAnomalyManager(anomalyManager);
         List<GameManager.GameState> notifications = Listen();
-        LogAssert.Expect(LogType.Error, "No active anomaly to complete.");
+        LogAssert.Expect(LogType.Error, "GameManager: No active anomaly to complete.");
         gameManager.ChangeState(GameManager.GameState.Progression);
         Assert.AreEqual(0, anomalyManager.GetCompletedAnomalyCount());
         Assert.AreEqual(GameManager.GameState.Progression, gameManager.CurrentState);
@@ -149,12 +181,11 @@ public class GameManagerTests
     }
 
     [Test]
-    public void DoorSelected_CorrectDoorWithMissingManager_ReportsProblem()
+    public void DoorSelected_AnomalyDoor_WaitsForPlayerToIdentifyAnomaly()
     {
-        LogAssert.Expect(LogType.Log, "Anomaly Door Selected");
-        LogAssert.Expect(LogType.Error, "AnomalyManager reference is missing!");
+        LogAssert.Expect(LogType.Log, "Anomaly door selected - opening anomaly menu.");
         gameManager.DoorSelected(DoorType.Anomaly);
-        Assert.AreEqual(GameManager.GameState.Progression, gameManager.CurrentState);
+        Assert.AreEqual(GameManager.GameState.ChoosingAnomaly, gameManager.CurrentState);
     }
 
     [Test]
@@ -162,20 +193,26 @@ public class GameManagerTests
     {
         AnomalyManager anomalyManager = MakeAnomalyManager();
         anomalyManager.anomalies = new[] { Own(new GameObject("TGCoverage_SolePrefab")) };
+        typeof(AnomalyManager)
+            .GetField("anomalyCategories", BindingFlags.NonPublic | BindingFlags.Instance)
+            .SetValue(anomalyManager, new[] { AnomalyManager.AnomalyCategory.Chase });
         InjectAnomalyManager(anomalyManager);
         SetCurrentAnomalyIndex(anomalyManager, 0);
         List<GameManager.GameState> notifications = Listen();
 
-        LogAssert.Expect(LogType.Log, "Anomaly Door Selected");
-        LogAssert.Expect(LogType.Log, "Completed anomaly index: 0");
-        LogAssert.Expect(LogType.Log, "You Win!");
         gameManager.DoorSelected(DoorType.Anomaly);
+        gameManager.SubmitAnomalyAnswer(AnomalyManager.AnomalyCategory.Chase);
 
         Assert.AreEqual(1, anomalyManager.GetCompletedAnomalyCount());
         Assert.IsFalse(anomalyManager.HasUnusedAnomalies());
         Assert.AreEqual(GameManager.GameState.Victory, gameManager.CurrentState);
         CollectionAssert.AreEqual(
-            new[] { GameManager.GameState.Progression, GameManager.GameState.Victory },
+            new[]
+            {
+                GameManager.GameState.ChoosingAnomaly,
+                GameManager.GameState.Progression,
+                GameManager.GameState.Victory
+            },
             notifications);
     }
 
@@ -248,3 +285,4 @@ public class GameManagerTests
         return obj;
     }
 }
+

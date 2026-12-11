@@ -116,7 +116,7 @@ public class AnomalyManagerTests
         Assert.AreEqual(3, visited.Count);
         AnomalyManager afterCompletion = CreateManager();
         Assert.IsFalse(afterCompletion.HasUnusedAnomalies());
-        LogAssert.Expect(LogType.Log, "All anomalies completed.");
+        LogAssert.Expect(LogType.Log, "AnomalyManager: All anomalies completed.");
         Assert.IsNull(Spawn(afterCompletion));
     }
 
@@ -135,7 +135,7 @@ public class AnomalyManagerTests
     public void CompletingWithoutSpawn_LogsErrorAndDoesNotAdvance()
     {
         AnomalyManager manager = CreateManager();
-        LogAssert.Expect(LogType.Error, "No active anomaly to complete.");
+        LogAssert.Expect(LogType.Error, "AnomalyManager: No active anomaly to complete.");
         Assert.IsFalse(manager.CompleteCurrentAnomaly());
         Assert.AreEqual(0, manager.GetCompletedAnomalyCount());
     }
@@ -146,7 +146,7 @@ public class AnomalyManagerTests
         AnomalyManager manager = CreateManager();
         Assert.IsNotNull(Spawn(manager));
         manager.CompleteCurrentAnomaly();
-        LogAssert.Expect(LogType.Error, "No active anomaly to complete.");
+        LogAssert.Expect(LogType.Error, "AnomalyManager: No active anomaly to complete.");
         Assert.IsFalse(manager.CompleteCurrentAnomaly());
         Assert.AreEqual(1, manager.GetCompletedAnomalyCount());
     }
@@ -184,25 +184,23 @@ public class AnomalyManagerTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public void MissingDependencyArray_LogsErrorWithoutSpawning(bool missingAnomalies)
+    public void MissingOrEmptySpawnPoints_LogsErrorWithoutSpawning(bool useNull)
     {
         AnomalyManager manager = CreateManager();
-        if (missingAnomalies) manager.anomalies = null;
-        else manager.spawnPoints = null;
-        LogAssert.Expect(LogType.Error, "Anomalies or spawn points are missing.");
+        manager.spawnPoints = useNull ? null : new Transform[0];
+        LogAssert.Expect(LogType.Error, "AnomalyManager: No spawn points are assigned.");
         Assert.IsNull(Spawn(manager));
         Assert.AreEqual(-1, manager.CurrentAnomalyIndex);
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void EmptyDependencyArray_LogsErrorWithoutSpawning(bool emptyAnomalies)
+    [Test]
+    public void Start_WithoutMatchingCategories_LogsErrorWithoutSpawning()
     {
         AnomalyManager manager = CreateManager();
-        if (emptyAnomalies) manager.anomalies = new GameObject[0];
-        else manager.spawnPoints = new Transform[0];
-        LogAssert.Expect(LogType.Error, "Anomalies or spawn points are missing.");
-        Assert.IsNull(Spawn(manager));
+        LogAssert.Expect(LogType.Error, "AnomalyManager: The Anomalies and Anomaly Categories " +
+                                        "arrays must be non-empty and have the same number of elements.");
+        typeof(AnomalyManager).GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Instance)
+            .Invoke(manager, null);
         Assert.AreEqual(-1, manager.CurrentAnomalyIndex);
     }
 
@@ -212,7 +210,7 @@ public class AnomalyManagerTests
         AnomalyManager manager = CreateManager();
         manager.anomalies = new GameObject[] { null, null };
         Assert.IsFalse(manager.HasUnusedAnomalies());
-        LogAssert.Expect(LogType.Log, "All anomalies completed.");
+        LogAssert.Expect(LogType.Log, "AnomalyManager: All anomalies completed.");
         Assert.IsNull(Spawn(manager));
     }
 
@@ -221,7 +219,7 @@ public class AnomalyManagerTests
     {
         AnomalyManager manager = CreateManager();
         manager.spawnPoints = new Transform[] { null, null };
-        LogAssert.Expect(LogType.Error, "No valid spawn points found.");
+        LogAssert.Expect(LogType.Error, "AnomalyManager: No valid spawn points found.");
         Assert.IsNull(Spawn(manager));
         Assert.AreEqual(-1, manager.CurrentAnomalyIndex);
     }
@@ -352,3 +350,4 @@ public class AnomalyManagerTests
         return obj;
     }
 }
+
